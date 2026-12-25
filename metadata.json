@@ -1,0 +1,6 @@
+{
+  "name": "ป.6/1 สาธิต VRU",
+  "description": "เกมมือถือแนว 2D มินิเกมรวมมิตรธีมห้อง ป.6/1 สาธิต VRU สไตล์ Nintendo Switch เล่นออฟไลน์ได้ 100% พร้อม 8 โหมดเกม 13 ตัวละคร แรงก์ ตราประทับ และดวล 2 คน",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
