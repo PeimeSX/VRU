@@ -1,0 +1,60 @@
+name: Build and Release APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          # versionCode เพิ่มขึ้นทุกรอบ
+          sed -i "s/versionCode = 1$/versionCode = ${GITHUB_RUN_NUMBER}/" app/build.gradle.kts
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            TYPE=release
+            ./gradlew assembleRelease --no-configuration-cache
+          else
+            # debug.keystore ไม่ได้อยู่ใน repo จึงต้องสร้างใหม่
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            TYPE=debug
+            ./gradlew assembleDebug --no-configuration-cache
+          fi
+
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="build-${GITHUB_RUN_NUMBER}"
+          fi
+          cp app/build/outputs/apk/$TYPE/app-$TYPE.apk "VRU61Arcade-$TAG-$TYPE.apk"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" VRU61Arcade-*.apk \
+            --target "$GITHUB_SHA" --title "$TAG" --generate-notes
